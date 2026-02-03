@@ -1,0 +1,97 @@
+# Prometheus 告警规则
+groups:
+  - name: golang_app_alerts
+    interval: 30s
+    rules:
+      # 服务健康检查
+      - alert: ServiceDown
+        expr: up{job="golang-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: golang-app
+        annotations:
+          summary: "服务 {{ $labels.instance }} 已下线"
+          description: "Golang 应用 {{ $labels.instance }} 在过去 1 分钟内无法访问"
+
+      # 高错误率告警
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{job="golang-app",status=~"5.."}[5m])) by (instance)
+            /
+            sum(rate(http_requests_total{job="golang-app"}[5m])) by (instance)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: golang-app
+        annotations:
+          summary: "高错误率检测: {{ $labels.instance }}"
+          description: "实例 {{ $labels.instance }} 的 5xx 错误率超过 5%，当前值: {{ $value | humanizePercentage }}"
+
+      # 高延迟告警
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95, 
+            sum(rate(http_request_duration_seconds_bucket{job="golang-app"}[5m])) by (le, instance)
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: golang-app
+        annotations:
+          summary: "高延迟检测: {{ $labels.instance }}"
+          description: "实例 {{ $labels.instance }} 的 P95 延迟超过 1 秒，当前值: {{ $value }}s"
+
+      # Goroutine 泄漏检测
+      - alert: HighGoroutineCount
+        expr: go_goroutines{job="golang-app"} > 10000
+        for: 10m
+        labels:
+          severity: warning
+          service: golang-app
+        annotations:
+          summary: "Goroutine 数量过高: {{ $labels.instance }}"
+          description: "实例 {{ $labels.instance }} 的 Goroutine 数量超过 10000，当前值: {{ $value }}"
+
+      # 内存使用告警
+      - alert: HighMemoryUsage
+        expr: |
+          (
+            go_memstats_alloc_bytes{job="golang-app"}
+            /
+            go_memstats_sys_bytes{job="golang-app"}
+          ) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          service: golang-app
+        annotations:
+          summary: "内存使用率过高: {{ $labels.instance }}"
+          description: "实例 {{ $labels.instance }} 的内存使用率超过 90%，当前值: {{ $value | humanizePercentage }}"
+
+      # GC 频率告警
+      - alert: HighGCRate
+        expr: rate(go_gc_duration_seconds_count{job="golang-app"}[5m]) > 10
+        for: 5m
+        labels:
+          severity: info
+          service: golang-app
+        annotations:
+          summary: "GC 频率过高: {{ $labels.instance }}"
+          description: "实例 {{ $labels.instance }} 的 GC 频率超过 10 次/秒，当前值: {{ $value }}"
+
+      # 请求速率异常（突然下降可能表示问题）
+      - alert: LowRequestRate
+        expr: |
+          sum(rate(http_requests_total{job="golang-app"}[5m])) by (instance) < 1
+          and
+          sum(rate(http_requests_total{job="golang-app"}[1h] offset 1h)) by (instance) > 10
+        for: 10m
+        labels:
+          severity: warning
+          service: golang-app
+        annotations:
+          summary: "请求速率异常低: {{ $labels.instance }}"
+          description: "实例 {{ $labels.instance }} 的请求速率异常低，可能存在问题"

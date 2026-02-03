@@ -1,0 +1,5 @@
+{
+  "artifactType": "ARTIFACT_TYPE_TASK",
+  "summary": "Prometheus 和 Grafana 监控系统搭建任务清单，包括 Docker 环境配置、Prometheus 配置、Golang 服务集成、Grafana 看板配置和验证测试等步骤",
+  "updatedAt": "2026-02-03T11:20:52.949417Z"
+}
