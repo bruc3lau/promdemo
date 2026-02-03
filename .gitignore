@@ -2,6 +2,9 @@
 prometheus_data/
 grafana_data/
 
+# 忽略 Grafana 本地数据目录
+grafana/data/
+
 # Go 相关
 app/vendor/
 *.exe
